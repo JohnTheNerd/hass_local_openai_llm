@@ -1,0 +1,83 @@
+name: Morgan
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 9 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: morgan
+  cancel-in-progress: false
+jobs:
+  test:
+    if: github.repository == 'JohnTheNerd/hass_local_openai_llm' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.plan.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Rebase and assemble
+        id: plan
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/skye-harris/hass_local_openai_llm.git refs/heads/master:refs/remotes/vendor/master
+
+          PYTHONPATH=. python -B .morgan/channel.py build "$RUNNER_TEMP/result"
+          if test -f "$RUNNER_TEMP/result/plan.json"; then echo 'changed=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Test combined branch
+        if: steps.plan.outputs.changed == 'true'
+        run: |
+          python -m pip install -r requirements_test.txt
+          python -m pytest -q -o addopts='' -p no:pytest_socket -p no:respx tests/test_device_prepare.py tests/entities/test_prompt_warmup.py
+          python -m zipfile -t "$RUNNER_TEMP/result/local_openai.zip"
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.changed == 'true'
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/result/
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: test
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        if: needs.test.outputs.changed == 'true'
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/result/
+      - name: Update managed refs together
+        if: needs.test.outputs.changed == 'true'
+        run: python3 .morgan/channel.py publish "$RUNNER_TEMP/result"
+      - name: Publish or finish the HACS release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags origin +refs/heads/morgan:refs/remotes/origin/morgan
+          sha=$(git rev-parse origin/morgan)
+          version=$(git show "$sha:.morgan-lock.json" | jq -er '.version | select(test("^[0-9]+([.][0-9]+){3}$"))')
+          tag="v$version"
+          if gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fxq local_openai.zip; then exit 0; fi
+          git archive --format=zip --output="$RUNNER_TEMP/local_openai.zip" "$sha:custom_components/local_openai"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            test "$(git rev-parse "$tag^{}")" = "$sha"
+            gh release upload "$tag" "$RUNNER_TEMP/local_openai.zip"
+          else
+            gh release create "$tag" "$RUNNER_TEMP/local_openai.zip" --target "$sha" --latest --title "Morgan $version" --notes "Local OpenAI LLM with device-aware preparation. Source $sha."
+          fi
