@@ -11,7 +11,7 @@ STACK = {
     "feat/conversation-prompt-warmup": None,
     "house/device-context": "feat/conversation-prompt-warmup",
 }
-OUTPUTS = {"morgan"}
+OUTPUTS = {"combined"}
 
 
 def git(*args):
@@ -51,25 +51,25 @@ def package(heads, version, out):
         "archive",
         "--format=zip",
         "--output=" + str(out / "local_openai.zip"),
-        heads["morgan"] + ":custom_components/local_openai",
+        heads["combined"] + ":custom_components/local_openai",
     )
 
 
 def build(out):
     out.mkdir(parents=True, exist_ok=True)
     base = git("rev-parse", f"refs/remotes/vendor/{DEFAULT}")
-    previous = remote("morgan")
+    previous = remote("combined")
     old = {}
     if previous:
-        old = json.loads(git("show", previous + ":.morgan-lock.json"))
+        old = json.loads(git("show", previous + ":.channel-lock.json"))
         require(
-            git("show", "-s", "--format=%s", previous) == "Morgan " + old["version"],
-            "Unexpected edit to generated morgan branch",
+            git("show", "-s", "--format=%s", previous) == "Local OpenAI LLM " + old["version"],
+            "Unexpected edit to generated combined branch",
         )
         git("merge-base", "--is-ancestor", old["base"], base)
     original = {name: remote(name) for name in STACK}
     require(all(original.values()), "Missing a managed feature branch")
-    tooling = git("rev-parse", f"origin/{DEFAULT}:.morgan/channel.py")
+    tooling = git("rev-parse", f"origin/{DEFAULT}:.channel/channel.py")
     inputs = dict(base=base, heads=original, tooling=tooling)
     if all(old.get(k) == v for k, v in inputs.items()):
         print("Already current")
@@ -95,10 +95,10 @@ def build(out):
 
     version = package_version(old)
     state = dict(base=base, heads=heads, tooling=tooling, version=version)
-    Path(".morgan-lock.json").write_text(json.dumps(state, indent=2) + "\n")
-    git("add", ".morgan-lock.json")
-    git("commit", "-m", "Morgan " + version)
-    heads["morgan"] = git("rev-parse", "HEAD")
+    Path(".channel-lock.json").write_text(json.dumps(state, indent=2) + "\n")
+    git("add", ".channel-lock.json")
+    git("commit", "-m", "Local OpenAI LLM " + version)
+    heads["combined"] = git("rev-parse", "HEAD")
     package(heads, version, out)
     plan = {}
     refs = []
@@ -111,7 +111,7 @@ def build(out):
             plan[name] = [before, sha]
     git("bundle", "create", str(out / "changes.bundle"), *refs)
     (out / "plan.json").write_text(json.dumps(plan, indent=2))
-    print("Candidate", version, heads["morgan"])
+    print("Candidate", version, heads["combined"])
 
 
 def publish(out):

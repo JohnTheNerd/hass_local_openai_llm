@@ -1,4 +1,4 @@
-name: Morgan
+name: Publish Local OpenAI LLM
 on:
   workflow_dispatch:
   schedule:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: morgan
+  group: publish
   cancel-in-progress: false
 jobs:
   test:
@@ -30,7 +30,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git fetch --no-tags https://github.com/skye-harris/hass_local_openai_llm.git refs/heads/master:refs/remotes/vendor/master
 
-          PYTHONPATH=. python -B .morgan/channel.py build "$RUNNER_TEMP/result"
+          PYTHONPATH=. python -B .channel/channel.py build "$RUNNER_TEMP/result"
           if test -f "$RUNNER_TEMP/result/plan.json"; then echo 'changed=true' >> "$GITHUB_OUTPUT"; fi
       - name: Test combined branch
         if: steps.plan.outputs.changed == 'true'
@@ -64,14 +64,14 @@ jobs:
           path: ${{ runner.temp }}/result/
       - name: Update managed refs together
         if: needs.test.outputs.changed == 'true'
-        run: python3 .morgan/channel.py publish "$RUNNER_TEMP/result"
+        run: python3 .channel/channel.py publish "$RUNNER_TEMP/result"
       - name: Publish or finish the HACS release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch --no-tags origin +refs/heads/morgan:refs/remotes/origin/morgan
-          sha=$(git rev-parse origin/morgan)
-          version=$(git show "$sha:.morgan-lock.json" | jq -er '.version | select(test("^[0-9]+([.][0-9]+){3}$"))')
+          git fetch --no-tags origin +refs/heads/combined:refs/remotes/origin/combined
+          sha=$(git rev-parse origin/combined)
+          version=$(git show "$sha:.channel-lock.json" | jq -er '.version | select(test("^[0-9]+([.][0-9]+){3}$"))')
           tag="v$version"
           if gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fxq local_openai.zip; then exit 0; fi
           git archive --format=zip --output="$RUNNER_TEMP/local_openai.zip" "$sha:custom_components/local_openai"
@@ -79,5 +79,5 @@ jobs:
             test "$(git rev-parse "$tag^{}")" = "$sha"
             gh release upload "$tag" "$RUNNER_TEMP/local_openai.zip"
           else
-            gh release create "$tag" "$RUNNER_TEMP/local_openai.zip" --target "$sha" --latest --title "Morgan $version" --notes "Local OpenAI LLM with device-aware preparation. Source $sha."
+            gh release create "$tag" "$RUNNER_TEMP/local_openai.zip" --target "$sha" --latest --title "Local OpenAI LLM $version" --notes "Local OpenAI LLM with device-aware preparation. Source $sha."
           fi
