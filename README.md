@@ -293,6 +293,21 @@ configured on the vLLM server rather than per request:
 
 ---
 
+### Live home state
+
+With **Device control** selected, enable **Include live home state in the system prompt**
+on a conversation agent to answer state questions without a separate `GetLiveContext` call.
+This is off by default. The agent sends a fresh snapshot on every model request, including
+unrelated questions. Large or frequently changing homes can increase token costs and reduce
+prompt cache reuse. Control tools and other providers remain available.
+
+Home Assistant selects the exposed entities and their attributes. An optional
+**Additional live context template** can append information such as weather. Templates
+can read data outside Assist exposure, so only include values you want sent to the model.
+Leave it blank to send just the Assist snapshot. Keep the clock in Context Injection.
+If the integration cannot isolate the Assist provider's lookup instructions and tool,
+it leaves both in place and skips the snapshot and extra template.
+
 ### Context Injection
 
 This integration supports injecting dynamic content into the active Conversation Agent prompt when making a request.
