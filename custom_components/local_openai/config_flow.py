@@ -102,6 +102,8 @@ from .const import (
     CONF_DEEPSEEK_CONFIG,
     CONF_GENERIC_CONFIG,
     CONF_GOOGLE_GEMINI_CONFIG,
+    CONF_INLINE_LIVE_CONTEXT,
+    CONF_LIVE_CONTEXT_TEMPLATE,
     CONF_LLAMACPP_CONFIG,
     CONF_LOCALAI_CONFIG,
     CONF_MAX_MESSAGE_HISTORY,
@@ -699,6 +701,8 @@ class ConversationFlowHandler(LocalAiSubentryFlowHandler):
                     mode=NumberSelectorMode.BOX,
                 ),
             ),
+            vol.Required(CONF_INLINE_LIVE_CONTEXT, default=False): bool,
+            vol.Optional(CONF_LIVE_CONTEXT_TEMPLATE): TemplateSelector(),
             vol.Optional(CONF_MAX_MESSAGE_HISTORY): NumberSelector(
                 NumberSelectorConfig(
                     min=0,

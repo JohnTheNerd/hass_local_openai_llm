@@ -54,6 +54,8 @@ from .const import (
     CONF_CONTEXT_INJECTION_TEMPLATE,
     CONF_CONTEXT_INJECTION_TEMPLATE_DEFAULT,
     CONF_CUSTOM_HEADERS,
+    CONF_INLINE_LIVE_CONTEXT,
+    CONF_LIVE_CONTEXT_TEMPLATE,
     CONF_MAX_MESSAGE_HISTORY,
     CONF_PARALLEL_TOOL_CALLS_DISABLED,
     CONF_PARALLEL_TOOL_CALLS_ENABLED,
@@ -78,6 +80,7 @@ from .const import (
     DOMAIN,
     TOOL_NAME_STOP_TALKING,
 )
+from .live_context import async_snapshot, has_live_context
 from .weaviate import WeaviateClient
 
 if TYPE_CHECKING:
@@ -118,6 +121,7 @@ class AgentContext:
     iteration: int = 0
     conversation_id: str | None = None
     extra_body: dict = field(default_factory=dict)
+    live_prefix: str | None = None
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -1027,6 +1031,22 @@ class LocalAiEntity(Entity):
                 )
             )
         ]
+        # Core reuses its system message across turns. Only append states to
+        # the outgoing copy, never to the chat log or a shared API instance.
+        if (
+            user_input is not None
+            and options.get(CONF_INLINE_LIVE_CONTEXT)
+            and chat_log.llm_api
+            and has_live_context(chat_log.llm_api)
+            and messages
+            and messages[0]["role"] == "system"
+        ):
+            context.live_prefix = messages[0]["content"] + "\n\n"
+            messages[0]["content"] = context.live_prefix + async_snapshot(
+                self.hass,
+                chat_log.llm_api.llm_context.assistant,
+                options.get(CONF_LIVE_CONTEXT_TEMPLATE),
+            )
         intent_call_names = _intent_call_names(chat_log)
         messages = self._trim_history(
             _rename_tool_calls(messages, intent_call_names), max_message_history
@@ -1107,6 +1127,16 @@ class LocalAiEntity(Entity):
 
         for iteration in range(MAX_TOOL_ITERATIONS):
             context.iteration = iteration
+            if iteration and context.live_prefix is not None:
+                # A tool may have changed the home since the last model request.
+                model_args["messages"][0]["content"] = (
+                    context.live_prefix
+                    + async_snapshot(
+                        self.hass,
+                        chat_log.llm_api.llm_context.assistant,
+                        self.options.get(CONF_LIVE_CONTEXT_TEMPLATE),
+                    )
+                )
             self._get_extra_body_args(context)
             if context.extra_body:
                 model_args["extra_body"] = context.extra_body

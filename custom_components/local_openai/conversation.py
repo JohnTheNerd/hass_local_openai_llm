@@ -15,6 +15,7 @@ from .benchmark import async_wrap_tools as async_wrap_benchmark_tools
 from .const import (
     CONF_ALWAYS_CONTINUE_CONVERSATION,
     CONF_ALWAYS_CONTINUE_CONVERSATION_DEFAULT,
+    CONF_INLINE_LIVE_CONTEXT,
     CONF_PARALLEL_TOOL_CALLS,
     CONF_PROMPT_WARMUP,
     CONF_SERVER_TYPE,
@@ -34,6 +35,7 @@ from .entity import (
     PromptWarmup,
     resolve_parallel_tool_calls,
 )
+from .live_context import live_context_api
 from .tools.api import InternalToolApi
 from .tools.stop_talking import StopTalkingTool
 
@@ -206,6 +208,8 @@ class LocalAiConversationEntity(LocalAiEntity, conversation.ConversationEntity):
         # Filter out any tool providers that no longer exist
         llm_apis = options.get(CONF_LLM_HASS_API, [])
         llm_apis = [api for api in llm_apis if api in hass_apis]
+        if options.get(CONF_INLINE_LIVE_CONTEXT) and llm.LLM_API_ASSIST in llm_apis:
+            llm_apis = live_context_api(self.hass, llm_apis)
 
         if self._always_continue and not llm_apis:
             # Inject our internal tooling for `stop_talking` as an API if no other tooling providers exist
