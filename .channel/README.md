@@ -15,10 +15,6 @@ Provider work can cost money and transmit context even for a canceled request.
 Run `python -m pytest tests/entities/test_prompt_warmup.py`. Review the comparison,
 adapt this description and submit only this feature.
 
-Use [pr/live-context](https://github.com/skye-harris/hass_local_openai_llm/compare/master...JohnTheNerd:pr/live-context?expand=1)
-for the standalone live state PR. Base that branch on upstream master. The publisher
-leaves it alone. Port changes separately to feat/live-context in this fork.
-
 ## Channel details
 
 house/device-context is stacked on the feature and adds the optional
@@ -26,13 +22,6 @@ local_openai.prepare_prompt action for clients that know the source device. This
 the fixed-device selector on the combined branch. Rebase it onto the warmup branch if
 you change the generic logic. When Core preparation supports the caller, revisit the bridge
 in both repositories together.
-
-feat/live-context is stacked on house/device-context because warmup moved provider
-selection into shared request preparation. Keep live state in that shared path.
-Enable **Include live home state in the system prompt** on a conversation agent
-using Device control. Both preparation and the actual request send exposed states
-and any optional template output to the model. Changing state can shorten cache hits.
-Test with tests/entities/test_live_context.py, including the warmup comparisons.
 
 The version uses upstream's three-part integration version with a fourth channel number.
 The first is 1.18.0.1. The workflow publishes a GitHub release with local_openai.zip built from
