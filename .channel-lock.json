@@ -1,0 +1,10 @@
+{
+  "base": "96fc0f8f5b0694a8d40e5bba821858ed2e06b86b",
+  "heads": {
+    "feat/conversation-prompt-warmup": "c595ade0537bdc2d76661879a6c978db3aac16b6",
+    "house/device-context": "2f48d18d150760db1f1cd5916004e7da83748aef",
+    "feat/live-context": "edb33e09ac39b50f90371220cf6091753882f026"
+  },
+  "tooling": "47efcfd2c190e75ee6eb3d67bed0733ca40b6a40",
+  "version": "1.18.0.2"
+}
