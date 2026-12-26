@@ -36,7 +36,7 @@ jobs:
         if: steps.plan.outputs.changed == 'true'
         run: |
           python -m pip install -r requirements_test.txt
-          python -m pytest -q -o addopts='' -p no:pytest_socket -p no:respx tests/test_device_prepare.py tests/entities/test_prompt_warmup.py
+          python -m pytest -q -o addopts='' -p no:pytest_socket -p no:respx tests/test_device_prepare.py tests/entities/test_prompt_warmup.py tests/entities/test_live_context.py
           python -m zipfile -t "$RUNNER_TEMP/result/local_openai.zip"
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.changed == 'true'
@@ -79,5 +79,5 @@ jobs:
             test "$(git rev-parse "$tag^{}")" = "$sha"
             gh release upload "$tag" "$RUNNER_TEMP/local_openai.zip"
           else
-            gh release create "$tag" "$RUNNER_TEMP/local_openai.zip" --target "$sha" --latest --title "Local OpenAI LLM $version" --notes "Local OpenAI LLM with device-aware preparation. Source $sha."
+            gh release create "$tag" "$RUNNER_TEMP/local_openai.zip" --target "$sha" --latest --title "Local OpenAI LLM $version" --notes "Local OpenAI LLM with device-aware preparation and optional live home state. Source $sha."
           fi

@@ -10,6 +10,7 @@ DEFAULT = "master"
 STACK = {
     "feat/conversation-prompt-warmup": None,
     "house/device-context": "feat/conversation-prompt-warmup",
+    "feat/live-context": "house/device-context",
 }
 OUTPUTS = {"combined"}
 
