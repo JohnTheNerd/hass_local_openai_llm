@@ -29,13 +29,28 @@ def require(ok, message):
         raise SystemExit(message)
 
 
-def package_version(old):
+def package_version(old, previous):
     manifest = Path("custom_components/local_openai/manifest.json")
     metadata = json.loads(manifest.read_text())
     base = metadata["version"]
     require(re.fullmatch(r"\d+\.\d+\.\d+", base), "Review upstream version format")
     prefix, _, serial = old.get("version", base + ".0").rpartition(".")
-    version = base + "." + str(int(serial) + 1 if base == prefix else 1)
+    # The installed manifest has a fourth component added by this publisher.
+    # Skip documentation, tests and builder edits that ship identical code.
+    if previous and prefix == base:
+        prior = json.loads(git("show", f"{previous}:{manifest}"))
+        require(prior["version"] == old["version"], "Previous manifest and lock disagree")
+        prior["version"] = base
+        changed = git("diff", "--name-only", previous, "HEAD", "--", str(manifest.parent))
+        if prior == metadata and changed in ("", str(manifest)):
+            return None
+
+    # A withdrawn release can still have a tag. Never reuse its number.
+    number = int(serial) + 1 if base == prefix else 1
+    tags = set(git("tag", "--list", f"v{base}.*").splitlines())
+    while f"v{base}.{number}" in tags:
+        number += 1
+    version = f"{base}.{number}"
     require(
         tuple(map(int, version.split("."))) > tuple(map(int, (prefix + "." + serial).split("."))),
         "Refusing version downgrade",
@@ -93,7 +108,10 @@ def build(out):
     for name, sha in heads.items():
         git("merge", "--no-ff", "-m", "Include " + name, sha)
 
-    version = package_version(old)
+    version = package_version(old, previous)
+    if version is None:
+        print("Integration files unchanged")
+        return
     state = dict(base=base, heads=heads, tooling=tooling, version=version)
     Path(".channel-lock.json").write_text(json.dumps(state, indent=2) + "\n")
     git("add", ".channel-lock.json")

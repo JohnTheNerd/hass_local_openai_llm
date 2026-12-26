@@ -24,7 +24,12 @@ you change the generic logic. When Core preparation supports the caller, revisit
 in both repositories together.
 
 The version uses upstream's three-part integration version with a fourth channel number.
-The first is 1.18.0.1. The workflow publishes a GitHub release with local_openai.zip built from
+The first is 1.18.0.1. A change to the integration or an upstream version bump
+produces a release. Unchanged integration files with the same upstream version
+leave the published branches and release alone, even when the builder runs again.
+The serial skips existing tags, including tags retained for withdrawn releases.
+Use a full clone with tags when rehearsing the publisher locally.
+The workflow publishes a GitHub release with local_openai.zip built from
 the integration subtree. Rerun to retry a missing release after a successful branch push.
 
 ## Maintenance
